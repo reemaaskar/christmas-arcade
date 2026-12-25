@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sleigh Dash · Christmas Arcade</title>
+<meta name="description" content="An original Christmas maze-chase game: steer a sleigh round a snowy maze collecting presents while snowmen give chase. Hot cocoa melts them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/arcade.css">
+<style>#c{aspect-ratio:1;cursor:pointer}#lives{display:flex;gap:2px;min-height:28px;align-items:center}</style>
+</head>
+<body>
+<main>
+  <div class="hud">
+    <div><span class="lab" id="lab1">Score</span><b id="score">0</b></div>
+    <div id="p2box" hidden><span class="lab">Player 2</span><b id="score2">0</b></div>
+    <div><span class="lab">Best</span><b id="best">0</b></div>
+    <div><span class="lab">Level</span><b id="level">1</b></div>
+    <div><span class="lab">Sleighs</span><span id="lives"></span></div>
+    <div><span class="lab">This life's power-up</span><b id="power" class="small">-</b></div>
+    <div style="margin-left:auto"><button id="pause">Pause</button></div>
+  </div>
+  <div class="board"><canvas id="c" aria-label="Game board"></canvas></div>
+  <div class="pad dpad">
+    <button style="grid-area:u" data-d="0,-1" aria-label="Up">&#9650;</button>
+    <button style="grid-area:l" data-d="-1,0" aria-label="Left">&#9664;</button>
+    <button style="grid-area:r" data-d="1,0" aria-label="Right">&#9654;</button>
+    <button style="grid-area:d" data-d="0,1" aria-label="Down">&#9660;</button>
+  </div>
+  <p class="help" id="help">Arrow keys or WASD to steer, P to pause. On a phone, swipe the board or use the pad.<br>Present 10 · Cocoa 50 and your power-up · Melted snowman 200 and up · Candy cane bonus and your power-up</p>
+</main>
+<script src="../../shared/config.js"></script>
+<script src="../../shared/arcade.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SET=Arcade.setup({id:'sleigh-dash',title:'Sleigh Dash',twoPlayer:'2 players (co-op)',onChange:()=>toStart()});
+const snd=Arcade.sound,music=Arcade.song('jingle');
+const cv=$('c'),ctx=cv.getContext('2d');
+const dpr=Math.min(4,(window.devicePixelRatio||1)*2);
+
+// Left half of the maze (col 8 is the centre); mirrored to make 17 columns.
+const L=["#########","#o......#","#.##.##.#","#........","#.##.#.##","#....#..#","####.#   ","####.###-","    .##SS","####.####","####.#   ","#........","#.##.#.#.","#o.......","#.##.##.#","#.......#","#########"];
+const MAP=L.map(r=>r+[...r.slice(0,8)].reverse().join(''));
+const COLS=17,ROWS=17,T=24,W=COLS*T,H=ROWS*T;
+const CX=8,OUT=6,HOME=8,TUN=8,BY=10;
+const STARTS=[{x:8,y:13,dx:-1},{x:8,y:3,dx:1}];
+const DIRS=[[0,-1],[-1,0],[0,1],[1,0]];
+const MODES=[7,20,7,20,5,20,5,1e9];
+const GDEF=[
+  {name:'Frost',scarf:'#e23b3b',hx:CX,hy:OUT,corner:[COLS-2,-3],rel:0},
+  {name:'Flurry',scarf:'#3fbf6b',hx:CX-1,hy:HOME,corner:[1,-3],rel:2},
+  {name:'Sleet',scarf:'#4aa8ff',hx:CX,hy:HOME,corner:[COLS-2,ROWS+2],rel:5},
+  {name:'Slush',scarf:'#f4c542',hx:CX+1,hy:HOME,corner:[1,ROWS+2],rel:8}];
+// Difficulty: snowman speed, how long cocoa lasts, starting sleighs, how soon snowmen leave the fort.
+const DIFF={easy:{gs:.85,fright:2,lives:4,rel:1.3},normal:{gs:1,fright:0,lives:3,rel:1},hard:{gs:1.12,fright:-1.5,lives:2,rel:.6}};
+const SLEIGH_COL=['#d8262c','#1f9d55'];
+
+cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+
+let cells,S={level:1,lives:3},PL=[],G=[],phase='start',prev='play',phaseT=0,clock=0,modeI=0,modeT=MODES[0],frightT=0,combo=0,eaten=0,left=0,bonus=null,pops=[],now=0,extraGiven=false,D=DIFF.normal,two=false;
+
+function freshCells(){cells=MAP.map(r=>[...r]);for(const s of STARTS)cells[s.y][s.x]=' ';eaten=0}
+function countLeft(){left=0;for(const r of cells)for(const c of r)if(c=='.'||c=='o')left++}
+freshCells();countLeft();const TOTAL=left;
+
+// One power-up per life, shared by the team: cocoa and candy canes trigger it; it changes after every crash.
+const POWERS=[
+  {id:'turbo',name:'Turbo sleigh',dur:6,col:'#ff8a1f'},
+  {id:'freeze',name:'Deep freeze',dur:4,col:'#9fe3ff'},
+  {id:'magnet',name:'Present magnet',dur:7,col:'#f4c542'},
+  {id:'shield',name:'Holly shield',dur:8,col:'#3fbf6b'},
+  {id:'double',name:'Double points',dur:8,col:'#ff5ca8'}];
+let powerI=Math.random()*POWERS.length|0,powT=0;
+const pw=()=>POWERS[powerI];
+const has=id=>powT>0&&pw().id==id;
+function nextPower(){powerI=(powerI+1+(Math.random()*(POWERS.length-1)|0))%POWERS.length}
+function activatePower(x,y){powT=pw().dur;pops.push({x,y:y-.6,v:pw().name+'!',t:1.4});snd.seq([784,988,1175,1568,1175,1568],.06,'square',.04)}
+
+function resetActors(){
+  PL=STARTS.slice(0,two?2:1).map((s,i)=>({x:s.x,y:s.y,dx:s.dx,dy:0,next:null,i,score:PL[i]?PL[i].score:0}));
+  const sp=Math.max(0.35,1-0.12*(S.level-1))*D.rel;
+  G=GDEF.map((d,i)=>({...d,x:d.hx,y:d.hy,dx:i?0:-1,dy:0,state:i?'house':'active',fright:false,relT:d.rel*sp}));
+  clock=0;modeI=0;modeT=MODES[0];frightT=0;combo=0;bonus=null;pops=[];powT=0;
+}
+function newGame(){
+  D=DIFF[SET.difficulty];two=SET.players==2;
+  S={level:1,lives:D.lives};PL=[];extraGiven=false;nextPower();freshCells();countLeft();resetActors();
+  phase='ready';phaseT=2.2;music.reset();
+  $('p2box').hidden=!two;$('lab1').textContent=two?'Player 1':'Score';
+}
+function toStart(){Arcade.closeModal();two=SET.players==2;D=DIFF[SET.difficulty];S={level:1,lives:D.lives};PL=[];freshCells();countLeft();resetActors();phase='start';$('p2box').hidden=!two;$('lab1').textContent=two?'Player 1':'Score'}
+function nextLevel(){S.level++;freshCells();countLeft();resetActors();phase='ready';phaseT=1.8;music.reset()}
+
+function wall(c,r,door){
+  if(r<0||r>=ROWS)return true;
+  c=((c%COLS)+COLS)%COLS;
+  const ch=cells[r][c];
+  return ch=='#'||(!door&&(ch=='-'||ch=='S'));
+}
+// Grid movement: travel `dist` tiles, deciding direction at each tile centre.
+function move(e,dist,choose){
+  let guard=0;
+  while(dist>1e-9&&guard++<30){
+    const cx=Math.round(e.x),cy=Math.round(e.y);
+    if(Math.abs(e.x-cx)<1e-6&&Math.abs(e.y-cy)<1e-6){
+      e.x=cx;e.y=cy;choose(e,cx,cy);
+      if(!e.dx&&!e.dy)return;
+      if(wall(cx+e.dx,cy+e.dy,false)){e.dx=e.dy=0;return}
+    }
+    let tx=e.x,ty=e.y;
+    if(e.dx>0)tx=Math.floor(e.x+1e-6)+1;else if(e.dx<0)tx=Math.ceil(e.x-1e-6)-1;
+    if(e.dy>0)ty=Math.floor(e.y+1e-6)+1;else if(e.dy<0)ty=Math.ceil(e.y-1e-6)-1;
+    const d=Math.abs(tx-e.x)+Math.abs(ty-e.y),m=Math.min(d,dist);
+    if(m===d){e.x=tx;e.y=ty}else{e.x+=e.dx*m;e.y+=e.dy*m}
+    dist-=m;
+    if(e.x<-0.5)e.x+=COLS;else if(e.x>COLS-0.5)e.x-=COLS;
+  }
+}
+function choosePlayer(e,cx,cy){const n=e.next;if(n&&!wall(cx+n[0],cy+n[1])){e.dx=n[0];e.dy=n[1]}}
+
+function nearest(g){let b=PL[0],bd=1e9;for(const p of PL){const d=Math.hypot(p.x-g.x,p.y-g.y);if(d<bd){bd=d;b=p}}return b}
+function target(g){
+  if(g.state=='eaten')return[CX,OUT];
+  if(modeI%2==0)return g.corner;
+  const P=nearest(g),px=Math.round(P.x),py=Math.round(P.y);
+  switch(g.name){
+    case 'Frost':return[px,py];                                   // straight at you
+    case 'Flurry':return[px+4*P.dx,py+4*P.dy];                     // heads you off
+    case 'Sleet':return[px-3*P.dy+2*P.dx,py+3*P.dx+2*P.dy];        // comes from the side
+    default:return Math.hypot(px-g.x,py-g.y)>7?[px,py]:g.corner;   // loses interest up close
+  }
+}
+function chooseGhost(g,cx,cy){
+  if(g.state=='eaten'&&cx==CX&&cy==OUT){g.state='entering';g.dx=g.dy=0;return}
+  const o=DIRS.filter(([a,b])=>!(a==-g.dx&&b==-g.dy)&&!wall(cx+a,cy+b));
+  if(!o.length){g.dx=-g.dx;g.dy=-g.dy;return}
+  let p=o[0];
+  if(g.fright)p=o[Math.random()*o.length|0];
+  else{const[tx,ty]=target(g);let bd=1e9;for(const d of o){const v=(cx+d[0]-tx)**2+(cy+d[1]-ty)**2;if(v<bd){bd=v;p=d}}}
+  g.dx=p[0];g.dy=p[1];
+}
+
+const total=()=>PL.reduce((a,p)=>a+p.score,0);
+function add(p,v){
+  if(has('double'))v*=2;p.score+=v;
+  if(!extraGiven&&total()>=10000){extraGiven=true;S.lives++;snd.seq([1047,1568],.1,'square',.04)}
+}
+function pop(x,y,v){pops.push({x,y,v,t:1})}
+function die(){phase='dying';phaseT=1.6;S.lives--;powT=0;nextPower();
+  const t=snd.now();for(let i=0;i<9;i++)snd.tone(820-i*75,.12,'square',.045,760-i*75-50,t+i*.1);snd.tone(260,.07,'square',.05,0,t+1);snd.tone(260,.07,'square',.05,0,t+1.15)}
+function endGame(){
+  phase='over';
+  Arcade.gameOver({heading:'Game over',text:'You reached level '+S.level+'.',
+    results:two?[{label:'Player 1 (red sleigh)',score:PL[0].score},{label:'Player 2 (green sleigh)',score:PL[1].score}]:[{label:'Your score',score:PL[0].score}],
+    onAgain:newGame});
+}
+
+let flip=0;
+function eatAt(P){
+  const cx=Math.round(P.x),cy=Math.round(P.y);
+  if(Math.abs(P.x-cx)+Math.abs(P.y-cy)<=0.4)collect(P,(cx+COLS)%COLS,cy);
+  if(has('magnet'))
+    for(let r=cy-2;r<=cy+2;r++)for(let c=cx-2;c<=cx+2;c++)
+      if(r>=0&&r<ROWS&&c>=0&&c<COLS&&cells[r][c]=='.'&&Math.hypot(c-P.x,r-P.y)<=2.6&&phase=='play')collect(P,c,r);
+}
+function collect(P,c,cy){
+  const ch=cells[cy]&&cells[cy][c];
+  if(ch!='.'&&ch!='o')return;
+  cells[cy][c]=' ';eaten++;left--;
+  if(ch=='.'){add(P,10);(flip^=1)?snd.tone(500,.07,'square',.03,1000):snd.tone(750,.07,'square',.03,1500)}
+  else{
+    add(P,50);snd.seq([392,523,659,784,1047],.05,'square',.04);combo=0;
+    frightT=Math.max(1.5,7-0.6*(S.level-1)+D.fright);
+    for(const g of G)if(g.state=='active'){g.fright=true;g.dx=-g.dx;g.dy=-g.dy}
+    activatePower(c,cy);
+  }
+  if(eaten==Math.round(TOTAL*.35)||eaten==Math.round(TOTAL*.7))bonus={x:CX,y:BY,t:9};
+  if(left<=0){phase='clear';phaseT=2.2;snd.seq([523,659,784,1047,1319],.1,'square',.04)}
+}
+
+function update(dt){
+  if(phase=='ready'){phaseT-=dt;if(phaseT<=0)phase='play';return}
+  if(phase=='dying'){phaseT-=dt;if(phaseT<=0){if(S.lives<=0)endGame();else{resetActors();phase='ready';phaseT=1.6}}return}
+  if(phase=='clear'){phaseT-=dt;if(phaseT<=0)nextLevel();return}
+  if(phase!='play')return;
+  clock+=dt;
+  const lv=S.level-1;
+  if(frightT>0){frightT-=dt;if(frightT<=0)for(const g of G)g.fright=false}
+  else{modeT-=dt;if(modeT<=0){modeI=Math.min(modeI+1,MODES.length-1);modeT=MODES[modeI];for(const g of G)if(g.state=='active'){g.dx=-g.dx;g.dy=-g.dy}}}
+  if(powT>0)powT=Math.max(0,powT-dt);
+
+  for(const P of PL){
+    move(P,Math.min(9,7.6+0.3*lv)*(has('turbo')?1.45:1)*dt,choosePlayer);
+    eatAt(P);
+    if(phase!='play')return;
+  }
+
+  const gs=Math.min(9.4,(7+0.35*lv)*D.gs);
+  for(const g of G){
+    if(g.state=='house'){if(clock>=g.relT)g.state='leaving';continue}
+    if(g.state=='leaving'){
+      const s=4*dt;
+      if(Math.abs(g.x-CX)>1e-3)g.x+=Math.sign(CX-g.x)*Math.min(s,Math.abs(CX-g.x));
+      else{g.x=CX;g.y=Math.max(OUT,g.y-s);if(g.y<=OUT){g.state='active';g.dx=Math.random()<.5?-1:1;g.dy=0}}
+      continue;
+    }
+    if(g.state=='entering'){g.y=Math.min(HOME,g.y+6*dt);if(g.y>=HOME){g.state='leaving';g.fright=false}continue}
+    let sp=g.state=='eaten'?14:g.fright?4.2:gs;
+    if(g.state!='eaten'&&Math.round(g.y)==TUN&&(g.x<4.5||g.x>COLS-5.5))sp*=0.55;
+    if(g.state=='active'&&has('freeze'))continue;
+    move(g,sp*dt,chooseGhost);
+  }
+
+  if(bonus){
+    bonus.t-=dt;
+    if(bonus.t<=0)bonus=null;
+    else for(const P of PL)if(bonus&&Math.abs(P.x-bonus.x)+Math.abs(P.y-bonus.y)<0.7){
+      const v=200+100*S.level;add(P,v);pop(bonus.x,bonus.y,v);snd.seq([1047,1568],.1,'square',.04);activatePower(bonus.x,bonus.y);bonus=null;
+    }
+  }
+  for(const g of G){
+    if(g.state!='active')continue;
+    for(const P of PL){
+      if(Math.abs(g.x-P.x)+Math.abs(g.y-P.y)>=0.8)continue;
+      if(g.fright){combo++;const v=100*2**combo;add(P,v);pop(g.x,g.y,v);g.state='eaten';g.fright=false;snd.tone(200,.3,'square',.045,1600)}
+      else if(has('freeze'))continue;
+      else if(has('shield')){powT=0;g.state='eaten';pops.push({x:g.x,y:g.y,v:'Blocked!',t:1});snd.tone(200,.3,'square',.045,1600)}
+      else{die();return}
+      break;
+    }
+  }
+}
+
+// ---------- input ----------
+const K1={arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]};
+const K2={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0]};
+function steer(i,d){
+  if(Arcade.modalOpen)return;
+  if(phase=='start'){newGame()}
+  else if(phase=='paused')phase=prev;
+  const P=PL[i];
+  if(P){P.next=d;if((P.dx||P.dy)&&d[0]==-P.dx&&d[1]==-P.dy){P.dx=d[0];P.dy=d[1]}}
+}
+function togglePause(){
+  if(Arcade.modalOpen)return;
+  if(phase=='play'||phase=='ready'){prev=phase;phase='paused'}
+  else if(phase=='paused')phase=prev;
+  else if(phase=='start')newGame();
+}
+addEventListener('keydown',e=>{
+  if(Arcade.modalOpen||/INPUT|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase();
+  if(K1[k]){e.preventDefault();steer(0,K1[k])}
+  else if(K2[k]){e.preventDefault();steer(two?1:0,K2[k])}
+  else if(k=='p'||k==' '||k=='escape'||k=='enter'){
+    if(e.target.tagName=='BUTTON'&&(k==' '||k=='enter'))return;
+    e.preventDefault();togglePause();
+  }
+});
+let sx=0,sy=0;
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+cv.addEventListener('pointerup',e=>{
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.hypot(dx,dy)<18){if(phase=='start'||phase=='paused')togglePause();return}
+  steer(0,Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]);
+});
+for(const b of document.querySelectorAll('.pad button')){
+  const d=b.dataset.d.split(',').map(Number);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();steer(0,d)});
+  b.addEventListener('click',e=>{if(e.detail===0)steer(0,d)});
+}
+$('pause').addEventListener('click',togglePause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(phase=='play'||phase=='ready'))togglePause()});
+
+// ---------- drawing ----------
+function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
+const isW=(c,r)=>{if(r<0||r>=ROWS)return true;if(c<0||c>=COLS)return r!=TUN;return MAP[r][c]=='#'};
+function buildWalls(face,top,shade){
+  const cnv=document.createElement('canvas');cnv.width=W*dpr;cnv.height=H*dpr;
+  const g=cnv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle='#0f2a20';g.fillRect(0,0,W,H);
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  g.fillStyle='rgba(255,255,255,.07)';
+  for(let i=0;i<160;i++){g.beginPath();g.arc(rnd()*W,rnd()*H,rnd()*1.4+.4,0,7);g.fill()}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const ch=MAP[r][c];
+    if(ch=='-'){for(let i=0;i<6;i++){g.fillStyle=i%2?'#fff':'#e23b3b';g.fillRect(c*T+i*4,r*T+T/2-3,4,6)}continue}
+    if(ch!='#')continue;
+    const u=isW(c,r-1),d=isW(c,r+1),l=isW(c-1,r),rt=isW(c+1,r),i=3;
+    const x0=c*T+(l?0:i),x1=c*T+T-(rt?0:i),y0=r*T+(u?0:i),y1=r*T+T-(d?0:i);
+    const rad=[!u&&!l?8:0,!u&&!rt?8:0,!d&&!rt?8:0,!d&&!l?8:0];
+    g.fillStyle=face;rr(g,x0,y0,x1-x0,y1-y0,rad);g.fill();
+    if(!d){g.fillStyle=shade;rr(g,x0,y1-5,x1-x0,5,[0,0,rad[2],rad[3]]);g.fill()}
+    if(!u){g.fillStyle=top;rr(g,x0,y0,x1-x0,7,[rad[0],rad[1],0,0]);g.fill()}
+  }
+  return cnv;
+}
+const wallsA=buildWalls('#bcdcec','#ffffff','#86b4cc');
+const wallsB=buildWalls('#f4d77a','#fff4c9','#c9a23a');
+const bulbs=[];
+for(let r=0;r<ROWS-1;r++)for(let c=0;c<COLS;c++)
+  if(MAP[r][c]=='#'&&!isW(c,r+1)&&(c*5+r*3)%4==0)bulbs.push([c*T+T/2,r*T+T-3,(c+r)%4]);
+const BULB=['#ff4d4d','#ffd34d','#5dff8f','#5db8ff'];
+function circle(x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2)}
+const GIFT=[['#e23b3b','#f4c542'],['#f4c542','#e23b3b'],['#e9f2ff','#3fbf6b']];
+function drawPresent(x,y,k){
+  const[b,rb]=GIFT[k];
+  ctx.fillStyle=b;ctx.fillRect(x-4,y-3,8,7);
+  ctx.fillStyle=rb;ctx.fillRect(x-1,y-3,2,7);ctx.fillRect(x-4,y-.5,8,1.6);
+  circle(x-2,y-4,1.5);ctx.fill();circle(x+2,y-4,1.5);ctx.fill();
+}
+function drawCocoa(x,y){
+  const s=1+Math.sin(now*6)*.08;
+  ctx.save();ctx.translate(x,y+2);ctx.scale(s,s);
+  ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.3;
+  for(let j=0;j<2;j++){const o=Math.sin(now*4+j*2)*1.2;ctx.beginPath();ctx.moveTo(-3+j*4,-6);ctx.quadraticCurveTo(-5+j*4+o,-9,-3+j*4,-12);ctx.stroke()}
+  ctx.strokeStyle='#e23b3b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(5,1,3,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.fillStyle='#e23b3b';rr(ctx,-6,-4,11,11,2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillRect(-6,1,11,1.5);
+  ctx.fillStyle='#6b3b23';ctx.fillRect(-5,-4,9,2);
+  ctx.fillStyle='#fff';ctx.fillRect(-3,-5,3,2.4);
+  ctx.restore();
+}
+function drawCane(x,y){
+  ctx.save();ctx.translate(x,y);ctx.lineCap='round';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(2,9);ctx.lineTo(2,-3);ctx.arc(-1.5,-3,3.5,0,Math.PI,true);ctx.lineTo(-5,0);
+  ctx.strokeStyle='#fff';ctx.stroke();
+  ctx.setLineDash([2.5,2.5]);ctx.strokeStyle='#e23b3b';ctx.stroke();ctx.setLineDash([]);
+  ctx.restore();
+}
+function drawSleigh(P,dying){
+  const x=P.x*T+T/2,y=P.y*T+T/2;
+  ctx.save();ctx.translate(x,y);
+  if(dying){const p=Math.min(1,1-phaseT/1.6);ctx.rotate(p*12);ctx.scale(1-p*.95,1-p*.95)}
+  else{
+    if(P.dy<0)ctx.rotate(-Math.PI/2);else if(P.dy>0)ctx.rotate(Math.PI/2);else if(P.dx<0)ctx.scale(-1,1);
+    if(phase=='play')ctx.translate(0,Math.sin(now*22+P.i)*.7);
+  }
+  ctx.lineCap='round';
+  ctx.strokeStyle='#f4c542';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(-10,8);ctx.lineTo(7,8);ctx.quadraticCurveTo(12,8,11,3);
+  ctx.moveTo(-6,8);ctx.lineTo(-6,5);ctx.moveTo(4,8);ctx.lineTo(4,5);ctx.stroke();
+  ctx.fillStyle='#8a5a32';circle(-4,-5,6);ctx.fill();
+  ctx.fillStyle=P.i?'#e23b3b':'#3fbf6b';ctx.fillRect(0,-11,6,6);ctx.fillStyle='#f4c542';ctx.fillRect(2.4,-11,1.2,6);
+  ctx.fillStyle=SLEIGH_COL[P.i];ctx.beginPath();
+  ctx.moveTo(-11,-6);ctx.lineTo(-11,5);ctx.lineTo(6,5);ctx.quadraticCurveTo(11,5,11,0);
+  ctx.quadraticCurveTo(11,-5,7,-3);ctx.lineTo(-5,-1);ctx.lineTo(-7,-6);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#f4c542';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-9,1.5);ctx.lineTo(8,1.5);ctx.stroke();
+  ctx.restore();
+}
+function drawSnowman(g,i){
+  let x=g.x*T+T/2,y=g.y*T+T/2;
+  if(g.state=='house')y+=Math.sin(now*5+i)*3;
+  const flash=g.fright&&frightT<2&&Math.floor(now*6)%2==0;
+  const dx=g.dx,dy=(g.dx||g.dy)?g.dy:1;
+  const scarf=g.fright?'#5f7f9f':g.scarf;
+  const frozen=has('freeze')&&g.state=='active'&&!g.fright;
+  ctx.save();ctx.translate(x,frozen?y:y+Math.sin(now*10+i)*.6);
+  if(frozen){ctx.fillStyle='rgba(159,227,255,.45)';rr(ctx,-11,-19,22,32,5);ctx.fill();ctx.strokeStyle='#dff6ff';ctx.lineWidth=1.2;ctx.stroke()}
+  if(g.state!='eaten'){
+    if(g.fright){
+      ctx.fillStyle='#9fd3ff';
+      circle(-5,12+(now*8+i)%3,1.4);ctx.fill();circle(4,12+(now*8+i+1.5)%3,1.2);ctx.fill();
+      ctx.scale(1+Math.sin(now*14)*.05,1-Math.sin(now*14)*.05);
+    }
+    ctx.fillStyle=g.fright?(flash?'#ffffff':'#9fd3ff'):'#ffffff';
+    ctx.strokeStyle='rgba(30,60,80,.4)';ctx.lineWidth=1;
+    circle(0,4,8);ctx.fill();ctx.stroke();
+    circle(0,-5,6);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#1b1b1b';circle(0,3,1);ctx.fill();circle(0,7,1);ctx.fill();
+    ctx.fillStyle=scarf;rr(ctx,-6,-1.5,12,3,1.5);ctx.fill();ctx.fillRect(2,0,3,6);
+  }else{
+    ctx.fillStyle='#fff';circle(-2.4+dx*1.2,-6+dy,2.3);ctx.fill();circle(2.4+dx*1.2,-6+dy,2.3);ctx.fill();
+  }
+  ctx.fillStyle='#1b1b1b';ctx.fillRect(-6,-11.5,12,2);ctx.fillRect(-4,-17,8,6);
+  ctx.fillStyle=scarf;ctx.fillRect(-4,-13.4,8,1.6);
+  ctx.fillStyle='#1b1b1b';
+  const ex=dx*1.5,ey=dy*1.2;
+  circle(-2.2+ex,-6+ey,g.fright?.8:1.2);ctx.fill();circle(2.2+ex,-6+ey,g.fright?.8:1.2);ctx.fill();
+  ctx.fillStyle='#ff8a1f';ctx.beginPath();
+  ctx.moveTo(-dy*1.5,-4+dx*1.5);ctx.lineTo(dy*1.5,-4-dx*1.5);ctx.lineTo(dx*7,-4+dy*5);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+function banner(text,sub){
+  ctx.fillStyle='rgba(8,24,16,.74)';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';ctx.fillStyle='#fff';
+  ctx.font="700 46px 'Mountains of Christmas', cursive";ctx.fillText(text,W/2,H/2-8);
+  if(sub){ctx.font="700 15px Nunito, sans-serif";ctx.fillStyle='#f4c542';ctx.fillText(sub,W/2,H/2+26)}
+}
+// Snow falling over the maze itself.
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bf=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.6,s:Math.random()*28+18,w:Math.random()*6}));
+let fdt=0;
+function boardSnow(){
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  for(const f of bf){
+    if(!still){f.y+=f.s*fdt;f.x+=Math.sin(now*1.5+f.w)*.35;if(f.y>H+3){f.y=-3;f.x=Math.random()*W}if(f.x<-3)f.x+=W;else if(f.x>W+3)f.x-=W}
+    circle(f.x,f.y,f.r);ctx.fill();
+  }
+}
+
+function draw(){
+  ctx.drawImage(phase=='clear'&&Math.floor(now*5)%2?wallsB:wallsA,0,0,W,H);
+  const tick=Math.floor(now*2);
+  for(const[x,y,k]of bulbs){
+    ctx.fillStyle=BULB[(k+tick)%4];
+    ctx.globalAlpha=.25;circle(x,y,6);ctx.fill();ctx.globalAlpha=1;circle(x,y,2.6);ctx.fill();
+  }
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const ch=cells[r][c],x=c*T+T/2,y=r*T+T/2;
+    if(ch=='.')drawPresent(x,y,(c*7+r*3)%3);
+    else if(ch=='o')drawCocoa(x,y);
+  }
+  if(bonus&&(bonus.t>2||Math.floor(now*6)%2))drawCane(bonus.x*T+T/2,bonus.y*T+T/2);
+  if(phase!='clear'&&(phase!='dying'||phaseT>1.2))G.forEach(drawSnowman);
+  for(const P of PL){
+    if(powT>0&&phase!='dying'){
+      const x=P.x*T+T/2,y=P.y*T+T/2,c=pw().col,blink=powT<1.5&&Math.floor(now*8)%2;
+      if(!blink){
+        ctx.strokeStyle=c;ctx.lineWidth=2;ctx.globalAlpha=.5+.3*Math.sin(now*10);
+        circle(x,y,15+Math.sin(now*8)*1.5);ctx.stroke();
+        if(pw().id=='magnet'){ctx.globalAlpha=.15;ctx.fillStyle=c;circle(x,y,2.6*T);ctx.fill()}
+        if(pw().id=='turbo'){ctx.globalAlpha=.5;ctx.fillStyle=c;for(let k=1;k<4;k++){circle(x-P.dx*k*6,y-P.dy*k*6,4-k);ctx.fill()}}
+        ctx.globalAlpha=1;
+      }
+    }
+    drawSleigh(P,phase=='dying');
+  }
+  ctx.textAlign='center';ctx.font='800 13px Nunito, sans-serif';
+  for(const p of pops){ctx.fillStyle='#f4c542';ctx.fillText(p.v,p.x*T+T/2,p.y*T+T/2-(1-p.t)*12)}
+  boardSnow();
+  if(phase=='ready'){
+    ctx.font="700 19px 'Mountains of Christmas', cursive";ctx.fillStyle='#f4c542';
+    ctx.fillText(S.level>1?'Level '+S.level+', get set!':'Get set!',W/2,BY*T+T/2+6);
+    ctx.font='800 12px Nunito, sans-serif';ctx.fillStyle=pw().col;ctx.fillText('Power-up: '+pw().name,W/2,OUT*T+T/2+4);
+  }
+  if(!snd.muted&&!snd.live&&phase!='start'){
+    ctx.font='700 13px Nunito, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';
+    ctx.fillText('Click the board to turn the sound on',W/2,H-6);
+  }
+  if(phase=='start')banner('Sleigh Dash',two?'Player 1: arrows · Player 2: WASD · click to start':'Click, tap or press an arrow to start');
+  else if(phase=='paused')banner('Paused','Press P or tap to carry on');
+}
+
+let hudKey='';
+const SL=c=>'<svg width="26" height="20" viewBox="-12 -8 24 18" aria-hidden="true"><path d="M-11-6V5H6Q11 5 11 0Q11-5 7-3L-5-1L-7-6Z" fill="'+c+'"/><path d="M-10 8H7Q12 8 11 3" stroke="#f4c542" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+function hud(){
+  const s1=PL[0]?PL[0].score:0,s2=PL[1]?PL[1].score:0,b=Math.max(Arcade.best('sleigh-dash',SET.difficulty),s1,s2);
+  const pk=pw().name+(powT>0?' · '+Math.ceil(powT)+'s':'');
+  const k=[s1,s2,b,S.level,S.lives,pk,phase=='paused'].join('|');
+  if(k==hudKey)return;hudKey=k;
+  $('score').textContent=s1;$('score2').textContent=s2;$('best').textContent=b;$('level').textContent=S.level;
+  const n=Math.max(0,Math.min(6,S.lives));
+  $('lives').innerHTML=SL('#d8262c').repeat(n);$('lives').setAttribute('aria-label',n+' sleighs left');
+  $('power').textContent=pk;$('power').style.color=pw().col;
+  $('pause').textContent=phase=='paused'?'Resume':'Pause';
+}
+
+let lastT=performance.now();
+function frame(ts){
+  const dt=Math.min(.05,Math.max(0,(ts-lastT)/1000));lastT=ts;now+=dt;fdt=dt;
+  update(dt);
+  for(const p of pops)p.t-=dt;pops=pops.filter(p=>p.t>0);
+  music.wobble(frightT>0);music.tick(phase=='play'||phase=='ready');
+  draw();hud();
+  requestAnimationFrame(frame);
+}
+toStart();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

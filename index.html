@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reema x Tahir Christmas Arcade</title>
+<meta name="description" content="A Christmas arcade of four original games: a maze chase, a reindeer snake game, a penguin road crosser and a kart racer. One or two players, in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/arcade.css">
+<style>
+header{position:relative;z-index:1;text-align:center;padding:42px 16px 10px;max-width:1100px;margin:0 auto}
+header h1{font-family:'Mountains of Christmas',cursive;font-size:clamp(44px,9vw,84px);line-height:1.02;margin:0;color:#fff}
+header h1 span{color:var(--gold)}
+header p{margin:12px auto 0;max-width:52ch;color:var(--muted);font-size:17px}
+.lights{display:flex;justify-content:center;gap:18px;margin:18px 0 6px}
+.lights i{width:12px;height:16px;border-radius:50% 50% 45% 45%;display:block;animation:tw 1.6s infinite alternate}
+.lights i:nth-child(4n+1){background:#ff4d4d}.lights i:nth-child(4n+2){background:#ffd34d;animation-delay:.4s}.lights i:nth-child(4n+3){background:#5dff8f;animation-delay:.8s}.lights i:nth-child(4n){background:#5db8ff;animation-delay:1.2s}
+@keyframes tw{from{opacity:.35}to{opacity:1;box-shadow:0 0 14px currentColor}}
+.grid{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
+.card{background:linear-gradient(#8a1f22,#6a1418);border-radius:22px;padding:12px;box-shadow:inset 0 0 0 3px var(--gold),0 18px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;color:var(--ink);text-decoration:none;transition:transform .15s}
+.card:hover{transform:translateY(-4px)}
+.card:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.card svg{display:block;width:100%;height:auto;border-radius:12px;background:#0f2a20}
+.card h2{font-family:'Mountains of Christmas',cursive;font-size:32px;line-height:1.05;margin:12px 4px 2px;color:#fff}
+.card .kind{margin:0 4px;color:#ffd9d9;font-size:14px}
+.card p{margin:8px 4px;font-size:15px;color:#fbe9e9;flex:1}
+.card .meta{display:flex;justify-content:space-between;gap:8px;margin:4px 4px 2px;font-size:14px;color:#ffe9a8}
+.card .play{margin-top:10px;background:var(--gold);color:#3a1a00;font-weight:800;text-align:center;border-radius:12px;padding:10px}
+section.lb{position:relative;z-index:1;max-width:1100px;margin:10px auto 0;padding:16px}
+section.lb h2{font-family:'Mountains of Christmas',cursive;font-size:40px;margin:0 0 6px}
+.lbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.lbgrid>div{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.lbgrid h3{margin:0 0 4px;font-size:17px}
+.lbbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:26px 16px 40px}
+</style>
+</head>
+<body>
+<header>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Reema <span>x</span> Tahir<br>Christmas Arcade</h1>
+  <p>Four festive arcade games to play in your browser. Every game has easy, normal and hard modes, levels to beat and a two-player mode for playing together on one keyboard.</p>
+</header>
+
+<div class="grid" id="games"></div>
+
+<section class="lb" aria-labelledby="lbh">
+  <h2 id="lbh">Friends leaderboard</h2>
+  <div class="lbbar"><label for="lbdiff">Difficulty</label><select id="lbdiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
+  <div class="lbgrid" id="lb"></div>
+</section>
+
+<footer>Made by Reema and Tahir · Christmas 2026 · Music: traditional carols</footer>
+
+<script src="shared/config.js"></script>
+<script src="shared/arcade.js"></script>
+<script>
+{
+Arcade.snow();
+const ART={
+'sleigh-dash':`<svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#0f2a20"/>
+  <g fill="#bcdcec"><rect x="10" y="10" width="220" height="16" rx="8"/><rect x="10" y="124" width="220" height="16" rx="8"/><rect x="40" y="50" width="60" height="16" rx="8"/><rect x="140" y="50" width="60" height="16" rx="8"/><rect x="40" y="86" width="60" height="16" rx="8"/><rect x="140" y="86" width="60" height="16" rx="8"/></g>
+  <g fill="#fff"><rect x="10" y="10" width="220" height="5" rx="3"/><rect x="40" y="50" width="60" height="5" rx="3"/><rect x="140" y="50" width="60" height="5" rx="3"/></g>
+  <g fill="#f4c542"><rect x="114" y="38" width="8" height="7"/><rect x="134" y="73" width="8" height="7"/><rect x="154" y="73" width="8" height="7"/><rect x="174" y="73" width="8" height="7"/></g>
+  <g fill="#e23b3b"><rect x="194" y="73" width="8" height="7"/><rect x="74" y="111" width="8" height="7"/><rect x="94" y="111" width="8" height="7"/></g>
+  <g transform="translate(70 76)"><path d="M-14 9H10Q17 9 15 3" stroke="#f4c542" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="-5" cy="-6" r="8" fill="#8a5a32"/><path d="M-15-8V6H8Q15 6 15 0Q15-7 9-4L-7-1L-9-8Z" fill="#d8262c"/></g>
+  <g transform="translate(190 112)"><circle cy="5" r="10" fill="#fff"/><circle cy="-7" r="7" fill="#fff"/><rect x="-7" y="-2" width="14" height="4" fill="#3fbf6b"/><rect x="-7" y="-15" width="14" height="3" fill="#111"/><rect x="-5" y="-22" width="10" height="8" fill="#111"/><path d="M0-6L-9-4L0-3Z" fill="#ff8a1f"/></g>
+</svg>`,
+'reindeer-run':`<svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#e6f1f8"/>
+  <g><path d="M40 120L52 92L64 120Z" fill="#1f6b3a"/><path d="M190 46L202 18L214 46Z" fill="#1f6b3a"/><path d="M200 130L210 108L220 130Z" fill="#1f6b3a"/></g>
+  <g fill="#8a5a32"><ellipse cx="160" cy="80" rx="13" ry="9"/><ellipse cx="136" cy="80" rx="13" ry="9"/><ellipse cx="112" cy="80" rx="13" ry="9"/><ellipse cx="88" cy="86" rx="13" ry="9"/></g>
+  <g fill="#d8262c"><rect x="157" y="71" width="5" height="18"/><rect x="133" y="71" width="5" height="18"/><rect x="109" y="71" width="5" height="18"/><rect x="85" y="77" width="5" height="18"/></g>
+  <ellipse cx="176" cy="80" rx="8" ry="7" fill="#9b6a3c"/><path d="M174 74L168 62M171 68L176 62M174 86L168 98M171 92L176 98" stroke="#d9b27a" stroke-width="3" stroke-linecap="round"/><circle cx="184" cy="80" r="3" fill="#3b2416"/>
+  <rect x="50" y="86" width="26" height="18" rx="5" fill="#d8262c"/><path d="M48 106H76Q82 106 80 100" stroke="#f4c542" stroke-width="3" fill="none"/>
+  <g transform="translate(60 40)"><ellipse cy="3" rx="11" ry="8" fill="#a8763f"/><ellipse cx="8" cy="-5" rx="7" ry="6" fill="#b98549"/><path d="M5-11L1-18M11-11L14-18" stroke="#d9b27a" stroke-width="2.5" stroke-linecap="round"/></g>
+</svg>`,
+'penguin-crossing':`<svg viewBox="0 0 240 150" aria-hidden="true"><rect width="240" height="150" fill="#7d8b97"/>
+  <rect width="240" height="26" fill="#eef6fb"/><rect y="26" width="240" height="52" fill="#174a69"/><rect y="78" width="240" height="14" fill="#eef6fb"/><rect y="132" width="240" height="18" fill="#eef6fb"/>
+  <g fill="#fff"><path d="M30 26a16 16 0 0 1 32 0Z"/><path d="M110 26a16 16 0 0 1 32 0Z"/><path d="M190 26a16 16 0 0 1 32 0Z"/></g>
+  <g fill="#29455a"><path d="M40 26a6 6 0 0 1 12 0Z"/><path d="M120 26a6 6 0 0 1 12 0Z"/><path d="M200 26a6 6 0 0 1 12 0Z"/></g>
+  <rect x="20" y="32" width="70" height="16" rx="8" fill="#7a4a24"/><rect x="140" y="56" width="60" height="16" rx="7" fill="#f4fbff"/>
+  <rect x="150" y="100" width="34" height="18" rx="5" fill="#d8262c"/><rect x="40" y="98" width="60" height="22" rx="4" fill="#f4b400"/>
+  <g transform="translate(120 140)"><ellipse cy="-8" rx="10" ry="12" fill="#1d2230"/><ellipse cy="-6" rx="6" ry="9" fill="#fff"/><rect x="-8" y="-14" width="16" height="4" fill="#d8262c"/><path d="M-3-17H3L0-13Z" fill="#ff9a1f"/></g>
+</svg>`,
+'tinsel-turbo':`<svg viewBox="0 0 240 150" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16304d"/><stop offset="1" stop-color="#9cc4dc"/></linearGradient></defs>
+  <rect width="240" height="60" fill="url(#sk)"/><path d="M0 60L30 36L60 52L100 28L140 50L180 30L240 54V60Z" fill="#5a7891"/><path d="M100 28L92 36H108ZM180 30L172 38H188Z" fill="#fff"/>
+  <rect y="60" width="240" height="90" fill="#e4eef5"/><path d="M96 60H144L240 150H0Z" fill="#d8262c"/><path d="M100 60H140L224 150H16Z" fill="#6d7d8c"/>
+  <path d="M120 64V74M120 84V100M120 114V140" stroke="#d6e1ea" stroke-width="3"/>
+  <g transform="translate(90 96)"><rect x="-16" y="10" width="32" height="12" fill="#2a7fd4"/><rect x="-20" y="14" width="8" height="12" fill="#1b1b1b"/><rect x="12" y="14" width="8" height="12" fill="#1b1b1b"/><circle cy="2" r="8" fill="#fff"/><circle cy="-8" r="6" fill="#fff"/><rect x="-6" y="-16" width="12" height="4" fill="#111"/></g>
+  <g transform="translate(140 126)"><rect x="-22" y="0" width="44" height="14" fill="#d8262c"/><rect x="-27" y="4" width="10" height="16" fill="#1b1b1b"/><rect x="17" y="4" width="10" height="16" fill="#1b1b1b"/><rect x="-8" y="-14" width="16" height="14" fill="#2b6b3f"/><rect x="-6" y="-22" width="12" height="9" fill="#f2c9a0"/><path d="M-8-21H8L14-32Z" fill="#d8262c"/></g>
+  <rect x="200" y="74" width="10" height="16" fill="#d8262c"/><rect x="200" y="78" width="10" height="3" fill="#f4c542"/>
+</svg>`};
+const INFO=[
+  ['sleigh-dash','Maze chase · 1–2 players co-op','Steer a sleigh round a snowy maze, collect every present and dodge the snowmen. Hot cocoa melts them, and each life brings a new power-up.'],
+  ['reindeer-run','Snake style · 1–2 players versus','Lead a reindeer team across the snowfield. Round up lost reindeer to grow your team, but don\'t crash into trees, presents or yourself.'],
+  ['penguin-crossing','Road crosser · 1–2 players versus','Hop a penguin over busy snowy roads, then ride logs and ice floes across a freezing river to get home to the igloos.'],
+  ['tinsel-turbo','Kart racer · 1–2 players split screen','Race elves, a snowman, a reindeer and friends round three snowy tracks. Throw snowballs, grab candy-cane boosts and win the cup.']
+];
+const grid=document.getElementById('games');
+grid.innerHTML=INFO.map(([id,kind,desc])=>`<a class="card" href="games/${id}/"><div>${ART[id]}</div><h2></h2><span class="kind"></span><p></p><div class="meta"><span>Your best (normal)</span><b data-best="${id}">0</b></div><span class="play">Play</span></a>`).join('');
+[...grid.children].forEach((c,i)=>{const[id,kind,desc]=INFO[i];c.querySelector('h2').textContent=Arcade.GAMES[id];c.querySelector('.kind').textContent=kind;c.querySelector('p').textContent=desc;c.querySelector('[data-best]').textContent=Arcade.best(id,'normal')});
+
+const lb=document.getElementById('lb'),sel=document.getElementById('lbdiff');
+async function loadLb(){
+  lb.textContent='';
+  if(!Arcade.lb.on){const p=document.createElement('p');p.className='xa-note';p.textContent='The online leaderboard is not switched on yet. Until it is, each game keeps your best scores on this device.';lb.append(p);return}
+  for(const[id]of INFO){
+    const box=document.createElement('div'),h=document.createElement('h3'),ol=document.createElement('ol');
+    h.textContent=Arcade.GAMES[id];ol.className='xa-lb';box.append(h,ol);lb.append(box);
+    Arcade.lb.top(id,sel.value,5).then(r=>Arcade.lb.fillList(ol,r)).catch(()=>{ol.textContent='Could not load.'});
+  }
+}
+sel.addEventListener('change',loadLb);loadLb();
+}
+</script>
+</body>
+</html>

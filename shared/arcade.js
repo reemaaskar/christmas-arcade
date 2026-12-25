@@ -169,6 +169,41 @@ function lights(el,o){
   new ResizeObserver(draw).observe(el);draw();
 }
 
+// ---------- fit the game to any screen ----------
+// Touch buttons appear on every touch screen (phones, foldables, tablets), not only narrow ones.
+// The board is sized so the board and its buttons fit on screen together. On wide or landscape
+// touch screens, such as an unfolded foldable, the buttons sit beside the board.
+const root=document.documentElement;
+const isTouch=()=>navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches;
+if(isTouch())root.classList.add('touch');
+function fitStage(){
+  const board=document.querySelector('.board');if(!board)return;
+  const pad=document.querySelector('.pad');
+  let stage=board.parentElement;
+  if(!stage.classList.contains('stage')){stage=document.createElement('div');stage.className='stage';board.before(stage);stage.append(board);if(pad)stage.append(pad)}
+  const cv=board.querySelector('canvas'),ar=cv.width/cv.height||1;
+  const touch=root.classList.contains('touch');
+  const vh=(window.visualViewport?visualViewport.height:innerHeight),vw=document.documentElement.clientWidth;
+  const side=touch&&!!pad&&vw>vh*1.15;
+  stage.classList.toggle('side',side);
+  const padH=touch&&!side&&pad?pad.offsetHeight+18:0;
+  const padW=side?pad.offsetWidth+18:0;
+  const availH=vh-padH-(touch?20:130);
+  const availW=Math.min(stage.parentElement.clientWidth,vw-24)-padW;
+  board.style.width=Math.max(240,Math.min(availW,availH*ar+24))+'px';
+  return stage;
+}
+function fitUI(){
+  let t=0;const go=()=>{cancelAnimationFrame(t);t=requestAnimationFrame(fitStage)};
+  addEventListener('resize',go);addEventListener('orientationchange',go);
+  if(window.visualViewport)visualViewport.addEventListener('resize',go);
+  addEventListener('touchstart',()=>{if(!root.classList.contains('touch')){root.classList.add('touch');go()}},{passive:true});
+  fitStage();
+  // On touch screens, starting a game scrolls so the whole board and its buttons are in view.
+  const board=document.querySelector('.board');
+  if(board)board.addEventListener('pointerdown',()=>{if(root.classList.contains('touch')){const st=board.parentElement;const r=st.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)st.scrollIntoView({block:'center',behavior:'smooth'})}});
+}
+
 // ---------- settings bar ----------
 let GAME=null;
 const settings={difficulty:'normal',players:1};
@@ -187,6 +222,7 @@ function setup(o){
   document.body.prepend(bar);
   const strand=document.createElement('div');strand.className='xa-lights';document.body.prepend(strand);lights(strand,{sag:16,spacing:54,swagWidth:240});
   snow();
+  fitUI();
   const d=bar.querySelector('#xa-diff'),p=bar.querySelector('#xa-players'),s=bar.querySelector('#xa-sound');
   d.value=settings.difficulty;if(p)p.value=settings.players;
   const save=()=>LS.set('settings:'+o.id,{difficulty:settings.difficulty,players:settings.players});

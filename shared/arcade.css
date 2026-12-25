@@ -78,3 +78,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px
 .xa-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
 .xa-actions>*{flex:1 1 150px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* fairy lights */
+.xa-lights{position:relative;z-index:2;height:60px;margin-bottom:-18px;pointer-events:none}
+.xa-bulb{filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor);animation:xa-twinkle 2.6s ease-in-out infinite alternate}
+@keyframes xa-twinkle{0%,40%{opacity:1}100%{opacity:.45;filter:drop-shadow(0 0 2px currentColor)}}

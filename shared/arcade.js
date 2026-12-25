@@ -143,6 +143,32 @@ function snow(){
   addEventListener('resize',size);size();requestAnimationFrame(frame);
 }
 
+// ---------- strings of fairy lights ----------
+// Draws a wire in gentle swags across `el` with chunky bulbs hanging off it. Redraws when resized.
+const BULBS=['#ff4f6d','#ffcf4a','#5fe0a2','#5fbcff','#ff9a3c','#c98bff'];
+function lights(el,o){
+  o=o||{};
+  const sag=o.sag||22,gapPx=o.spacing||58,top=8;
+  function draw(){
+    const w=el.clientWidth;if(!w)return;
+    const swags=o.swags||Math.max(1,Math.round(w/(o.swagWidth||300))),sw=w/swags,h=top+sag+36;
+    let d='M'+(-4)+' '+top;
+    for(let i=0;i<swags;i++)d+=' Q'+(sw*i+sw/2)+' '+(top+sag*2)+' '+(sw*(i+1)+4)+' '+top;
+    const n=Math.max(2,Math.round(w/gapPx));let b='';
+    for(let k=0;k<n;k++){
+      const x=(k+.5)*w/n,i=Math.min(swags-1,Math.floor(x/sw)),t=(x-i*sw)/sw;
+      const y=top+4*sag*t*(1-t),slope=Math.atan(4*sag*(1-2*t)/sw)*57.3;
+      const c=BULBS[(k+(o.offset||0))%BULBS.length];
+      b+='<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+(slope*.6+(k%2?6:-6)).toFixed(1)+')">'+
+        '<rect x="-3.5" y="-2" width="7" height="8" rx="1.5" fill="#24473a"/>'+
+        '<path class="xa-bulb" style="color:'+c+';animation-delay:-'+(Math.random()*3).toFixed(2)+'s" d="M0 5C-8 9-9 21 0 28C9 21 8 9 0 5Z" fill="currentColor"/>'+
+        '<ellipse cx="-2.5" cy="13" rx="1.6" ry="3.5" fill="#fff" opacity=".6"/></g>';
+    }
+    el.innerHTML='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true" style="display:block;overflow:visible"><path d="'+d+'" fill="none" stroke="#173b2c" stroke-width="2.5"/>'+b+'</svg>';
+  }
+  new ResizeObserver(draw).observe(el);draw();
+}
+
 // ---------- settings bar ----------
 let GAME=null;
 const settings={difficulty:'normal',players:1};
@@ -159,6 +185,7 @@ function setup(o){
   bar.querySelector('h1').textContent=o.title;
   if(o.twoPlayer)bar.querySelector('#xa-players option[value="2"]').textContent=o.twoPlayer;
   document.body.prepend(bar);
+  const strand=document.createElement('div');strand.className='xa-lights';document.body.prepend(strand);lights(strand,{sag:16,spacing:54,swagWidth:240});
   snow();
   const d=bar.querySelector('#xa-diff'),p=bar.querySelector('#xa-players'),s=bar.querySelector('#xa-sound');
   d.value=settings.difficulty;if(p)p.value=settings.players;
@@ -206,5 +233,5 @@ function gameOver(o){
 window.Arcade={LS,GAMES,DIFFS,best,recordBest,settings,setup,gameOver,closeModal,
   get modalOpen(){return!!modal},
   sound:{unlock,tone,noise,seq,hum,now,get on(){return on()},get live(){return live()},get muted(){return A.muted}},
-  song,snow};
+  song,snow,lights};
 })();

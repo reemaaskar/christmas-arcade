@@ -1,5 +1,5 @@
-// Shared code for every game: settings bar, saved scores, sound and music, falling snow,
-// the end-of-game panel and the optional online leaderboard.
+// Shared code for every game: settings bar, saved best scores, sound and music, falling snow
+// and the end-of-game card.
 (function(){
 'use strict';
 
@@ -152,7 +152,7 @@ function setup(o){
   settings.difficulty=DIFFS[saved.difficulty]?saved.difficulty:'normal';
   settings.players=o.twoPlayer&&saved.players==2?2:1;
   const bar=document.createElement('nav');bar.className='xa-top';
-  bar.innerHTML='<a class="back" href="../../">&larr; Arcade</a><h1></h1><div class="xa-ctrl">'+
+  bar.innerHTML='<a class="back" href="../../">Back to the arcade</a><h1></h1><div class="xa-ctrl">'+
     '<select id="xa-diff" aria-label="Difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select>'+
     (o.twoPlayer?'<select id="xa-players" aria-label="Players"><option value="1">1 player</option><option value="2"></option></select>':'')+
     '<button id="xa-sound" aria-pressed="false"></button></div>';
@@ -171,37 +171,10 @@ function setup(o){
   return settings;
 }
 
-// ---------- online leaderboard (Supabase REST, optional) ----------
-const cfg=window.ARCADE_CONFIG||{};
-const lbOn=!!(cfg.supabaseUrl&&cfg.supabaseKey);
-const H=()=>({apikey:cfg.supabaseKey,Authorization:'Bearer '+cfg.supabaseKey,'Content-Type':'application/json'});
-async function top(game,diff,n){
-  if(!lbOn)return null;
-  const u=cfg.supabaseUrl.replace(/\/$/,'')+'/rest/v1/scores?select=name,score&game=eq.'+encodeURIComponent(game)+
-    '&difficulty=eq.'+encodeURIComponent(diff)+'&order=score.desc&limit='+(n||10);
-  const r=await fetch(u,{headers:H()});
-  if(!r.ok)throw new Error('Leaderboard unavailable');
-  return r.json();
-}
-async function submit(game,diff,name,score){
-  if(!lbOn)return false;
-  const r=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/rest/v1/scores',{method:'POST',headers:{...H(),Prefer:'return=minimal'},
-    body:JSON.stringify({game,difficulty:diff,name:String(name).slice(0,16),score:Math.max(0,Math.round(score))})});
-  return r.ok;
-}
-function fillList(ol,rows){
-  ol.textContent='';
-  if(!rows||!rows.length){const li=document.createElement('li');li.textContent='No scores yet. Be the first!';ol.append(li);return}
-  for(const row of rows){
-    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
-    a.textContent=row.name;b.textContent=row.score;li.append(a,b);ol.append(li);
-  }
-}
-
-// ---------- end-of-game panel ----------
+// ---------- end-of-game card ----------
 let modal=null;
 function closeModal(){if(modal){modal.remove();modal=null}}
-// results: [{label, score}] ; heading: e.g. 'Game over'
+// results: [{label, score}]
 function gameOver(o){
   closeModal();
   const diff=settings.difficulty,game=GAME.id;
@@ -211,39 +184,19 @@ function gameOver(o){
   const card=document.createElement('div');card.className='xa-card';modal.append(card);
   const h=document.createElement('h2');h.textContent=o.heading||'Game over';card.append(h);
   if(o.text){const p=document.createElement('p');p.className='xa-note';p.textContent=o.text;card.append(p)}
-  const names=LS.get('names',['','']);
-  o.results.forEach((r,i)=>{
+  for(const r of o.results){
     const row=document.createElement('div');row.className='xa-row';
-    const who=document.createElement('span');who.className='who';who.textContent=r.label;
+    const who=document.createElement('span');who.textContent=r.label;
     const sc=document.createElement('b');sc.textContent=r.score;
     row.append(who,sc);card.append(row);
-    if(lbOn&&r.score>0){
-      const f=document.createElement('form');f.className='xa-row';
-      const inp=document.createElement('input');inp.maxLength=16;inp.placeholder='Your name';inp.value=names[i]||'';inp.setAttribute('aria-label','Name for '+r.label);inp.style.flex='1 1 140px';
-      const btn=document.createElement('button');btn.textContent='Add to leaderboard';
-      f.append(inp,btn);card.append(f);
-      f.addEventListener('submit',async e=>{
-        e.preventDefault();const n=inp.value.trim();if(!n){inp.focus();return}
-        names[i]=n;LS.set('names',names);btn.disabled=true;btn.textContent='Sending…';
-        try{const ok=await submit(game,diff,n,r.score);btn.textContent=ok?'Added!':'Could not add';if(ok)loadTop()}
-        catch(err){btn.textContent='Could not add';btn.disabled=false}
-      });
-    }
-  });
-  const bp=document.createElement('p');bp.className='xa-note';
-  bp.innerHTML=isNew?'<span class="xa-new">New best on '+DIFFS[diff]+'!</span>':'';
-  if(!isNew)bp.textContent='Your best on '+DIFFS[diff]+': '+prevBest;
-  card.append(bp);
-  const h3=document.createElement('h3');h3.textContent='Friends leaderboard · '+DIFFS[diff];card.append(h3);
-  const ol=document.createElement('ol');ol.className='xa-lb';card.append(ol);
-  async function loadTop(){
-    try{fillList(ol,await top(game,diff,10))}catch(e){ol.textContent='';const li=document.createElement('li');li.textContent='Leaderboard could not be reached.';ol.append(li)}
   }
-  if(lbOn)loadTop();
-  else{const p=document.createElement('p');p.className='xa-note';p.textContent='The online leaderboard is not switched on yet. Scores are saved on this device.';ol.replaceWith(p)}
+  const bp=document.createElement('p');bp.className='xa-note';
+  if(isNew){const s=document.createElement('span');s.className='xa-new';s.textContent='New best score on '+DIFFS[diff]+'!';bp.append(s)}
+  else bp.textContent='Best score on '+DIFFS[diff]+' on this device: '+prevBest;
+  card.append(bp);
   const act=document.createElement('div');act.className='xa-actions';
   const again=document.createElement('button');again.className='primary';again.textContent=o.againLabel||'Play again';
-  const back=document.createElement('a');back.className='back';back.href='../../';back.textContent='Back to arcade';
+  const back=document.createElement('a');back.className='btn';back.href='../../';back.textContent='Back to the arcade';
   act.append(again,back);card.append(act);
   again.addEventListener('click',()=>{closeModal();o.onAgain&&o.onAgain()});
   document.body.append(modal);
@@ -253,5 +206,5 @@ function gameOver(o){
 window.Arcade={LS,GAMES,DIFFS,best,recordBest,settings,setup,gameOver,closeModal,
   get modalOpen(){return!!modal},
   sound:{unlock,tone,noise,seq,hum,now,get on(){return on()},get live(){return live()},get muted(){return A.muted}},
-  song,snow,lb:{on:lbOn,top,submit,fillList}};
+  song,snow};
 })();

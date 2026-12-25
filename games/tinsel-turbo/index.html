@@ -7,7 +7,7 @@
 <meta name="description" content="An original Christmas kart racer: race elves, a snowman, a reindeer and friends round three snowy tracks, throwing snowballs and grabbing candy-cane boosts.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../shared/arcade.css">
 <style>#c{aspect-ratio:4/3;cursor:pointer}.pad button.wide{min-width:96px}</style>
 </head>
@@ -28,9 +28,16 @@
     <button data-k="item" class="wide">Item</button>
     <button data-k="right" aria-label="Steer right">&#9654;</button>
   </div>
-  <p class="help">Your kart speeds up by itself. Steer with the arrows (or A and D), brake with Down (or S), use your item with Space or Enter.<br>Two players: Player 1 (top) uses the arrows and Enter, Player 2 (bottom) uses WASD and Space. Snow slows you down, ice is slippery, gold pads boost you. Grab gift boxes for snowballs, candy-cane boosts, ice slicks and jingle shields.</p>
+  <section class="howto" aria-labelledby="ht">
+    <h2 id="ht">How to play</h2>
+    <p class="goal">Race three laps of each of the three tracks. You score points for where you finish plus a bonus for a fast time. Most points after all three races wins the cup.</p>
+    <div class="ht-grid">
+      <div><h3>Controls</h3><dl class="keys"><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd></dt><dd>Steer (your kart speeds up by itself)</dd><dt><kbd>&darr;</kbd> or <kbd>S</kbd></dt><dd>Brake</dd><dt><kbd>Space</kbd> or <kbd>Enter</kbd></dt><dd>Use your item</dd><dt><kbd>P</kbd></dt><dd>Pause</dd><dt>2 players</dt><dd>Player 1 (top, red kart) uses the arrows and Enter, Player 2 (bottom, green kart) uses WASD and Space.</dd><dt>Phone</dt><dd>Use the buttons under the screen</dd></dl></div>
+      <div><h3>Track and items</h3><ul><li><b>Snow</b> beside the road slows you right down. Stay on the grey road.</li><li><b>Blue ice</b> is slippery, and <b>gold arrow pads</b> give you a burst of speed.</li><li><b>Gift boxes</b> give you an item, shown in the box at the top of your screen.</li><li><b>Snowball</b>: throw it forward to spin out the kart in front. <b>Candy cane</b>: a speed boost. <b>Ice slick</b>: drops behind you. <b>Jingle shield</b>: blocks the next hit.</li></ul></div>
+    </div>
+    <p class="tip">Tip: if you crash into a tree, steer away from it. Holding the accelerator just pushes you into the trunk.</p>
+  </section>
 </main>
-<script src="../../shared/config.js"></script>
 <script src="../../shared/arcade.js"></script>
 <script>
 {

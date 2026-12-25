@@ -4,57 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reema x Tahir Christmas Arcade</title>
-<meta name="description" content="A Christmas arcade of four original games: a maze chase, a reindeer snake game, a penguin road crosser and a kart racer. One or two players, in the browser.">
+<meta name="description" content="Four original Christmas games to play in the browser, alone or with a friend on one keyboard: a sleigh maze chase, a reindeer team game, a penguin road crosser and a kart racer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/arcade.css">
 <style>
-header{position:relative;z-index:1;text-align:center;padding:42px 16px 10px;max-width:1100px;margin:0 auto}
-header h1{font-family:'Mountains of Christmas',cursive;font-size:clamp(44px,9vw,84px);line-height:1.02;margin:0;color:#fff}
-header h1 span{color:var(--gold)}
-header p{margin:12px auto 0;max-width:52ch;color:var(--muted);font-size:17px}
-.lights{display:flex;justify-content:center;gap:18px;margin:18px 0 6px}
-.lights i{width:12px;height:16px;border-radius:50% 50% 45% 45%;display:block;animation:tw 1.6s infinite alternate}
-.lights i:nth-child(4n+1){background:#ff4d4d}.lights i:nth-child(4n+2){background:#ffd34d;animation-delay:.4s}.lights i:nth-child(4n+3){background:#5dff8f;animation-delay:.8s}.lights i:nth-child(4n){background:#5db8ff;animation-delay:1.2s}
-@keyframes tw{from{opacity:.35}to{opacity:1;box-shadow:0 0 14px currentColor}}
-.grid{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
-.card{background:linear-gradient(#8a1f22,#6a1418);border-radius:22px;padding:12px;box-shadow:inset 0 0 0 3px var(--gold),0 18px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;color:var(--ink);text-decoration:none;transition:transform .15s}
-.card:hover{transform:translateY(-4px)}
-.card:focus-visible{outline:3px solid #fff;outline-offset:4px}
-.card svg{display:block;width:100%;height:auto;border-radius:12px;background:#0f2a20}
-.card h2{font-family:'Mountains of Christmas',cursive;font-size:32px;line-height:1.05;margin:12px 4px 2px;color:#fff}
-.card .kind{margin:0 4px;color:#ffd9d9;font-size:14px}
-.card p{margin:8px 4px;font-size:15px;color:#fbe9e9;flex:1}
-.card .meta{display:flex;justify-content:space-between;gap:8px;margin:4px 4px 2px;font-size:14px;color:#ffe9a8}
-.card .play{margin-top:10px;background:var(--gold);color:#3a1a00;font-weight:800;text-align:center;border-radius:12px;padding:10px}
-section.lb{position:relative;z-index:1;max-width:1100px;margin:10px auto 0;padding:16px}
-section.lb h2{font-family:'Mountains of Christmas',cursive;font-size:40px;margin:0 0 6px}
-.lbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
-.lbgrid>div{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
-.lbgrid h3{margin:0 0 4px;font-size:17px}
-.lbbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-footer{text-align:center;color:var(--muted);font-size:14px;padding:26px 16px 40px}
+/* The one loud thing: a lit marquee sign. Everything else stays quiet. */
+header{text-align:center;padding:40px 16px 8px;max-width:1100px;margin:0 auto}
+.tag{display:inline-block;background:var(--paper);color:var(--holly);font:700 18px var(--read);padding:6px 16px 6px 26px;border-radius:6px 14px 14px 6px;position:relative;transform:rotate(-3deg);margin-bottom:-6px}
+.tag::before{content:'';position:absolute;left:9px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--pine);box-shadow:0 0 0 2px var(--gold)}
+.marquee{--b:#5a0a17;display:inline-block;position:relative;padding:22px clamp(18px,4vw,40px) 24px;border-radius:18px;background:var(--holly);box-shadow:inset 0 0 0 4px var(--gold),0 10px 0 var(--holly2),0 30px 60px rgba(0,0,0,.45);max-width:100%}
+.marquee h1{margin:0;font:400 clamp(34px,8.5vw,82px)/1 var(--sign);color:var(--paper);text-shadow:0 4px 0 var(--holly2)}
+.bulbs{position:absolute;inset:7px;pointer-events:none}
+.bulbs i{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#ffe9a8;opacity:.35;animation:chase 1.2s steps(1) infinite}
+.bulbs i.on{animation-delay:-.6s}
+@keyframes chase{0%{opacity:1;box-shadow:0 0 10px 2px #ffd34d}50%{opacity:.35;box-shadow:none}}
+header p{margin:22px auto 0;max-width:46ch;color:var(--muted);font-size:19px}
+.start{max-width:1100px;margin:28px auto 0;padding:0 16px}
+.start h2{font:400 20px var(--sign);margin:0 0 10px;color:var(--gold)}
+.start ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 28px}
+.start li{display:flex;gap:10px;align-items:flex-start;color:var(--paper)}
+.start li span{flex:1}
+.start kbd{flex:none}
+.grid{max-width:1100px;margin:0 auto;padding:30px 16px 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:34px 22px}
+.card{position:relative;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-radius:10px 10px 16px 16px;padding:24px 14px 16px;text-decoration:none;transform-origin:50% -24px;transition:transform .25s}
+.card::before{content:'';position:absolute;left:50%;top:-24px;width:2px;height:30px;background:var(--gold)}
+.card::after{content:'';position:absolute;left:50%;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--pine);box-shadow:0 0 0 2px #cdb88f}
+.card:hover{transform:rotate(-1.5deg)}
+.card:nth-child(even):hover{transform:rotate(1.5deg)}
+.card:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.card svg{display:block;width:100%;height:auto;border-radius:8px;margin-top:6px}
+.card h2{font:400 22px/1.1 var(--sign);margin:14px 2px 4px;color:var(--holly)}
+.card .who{margin:0 2px;font-size:15px;color:var(--pine);font-weight:700}
+.card p{margin:8px 2px 12px;font-size:16px;flex:1}
+.card .best{margin:0 2px 12px;font-size:15px;color:#6b5f4c}
+.card .play{background:var(--holly);color:#fff;font-weight:700;text-align:center;border-radius:10px;padding:11px;border-bottom:4px solid var(--holly2)}
+footer{text-align:center;color:var(--muted);font-size:15px;padding:30px 16px 44px}
 </style>
 </head>
 <body>
 <header>
-  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <h1>Reema <span>x</span> Tahir<br>Christmas Arcade</h1>
-  <p>Four festive arcade games to play in your browser. Every game has easy, normal and hard modes, levels to beat and a two-player mode for playing together on one keyboard.</p>
+  <span class="tag">Reema x Tahir</span><br>
+  <div class="marquee"><div class="bulbs" aria-hidden="true"></div><h1>Christmas Arcade</h1></div>
+  <p>Four Christmas games to play in your browser, on your own or with a friend on the same keyboard. Pick one to start.</p>
 </header>
+
+<section class="start" aria-labelledby="sh">
+  <h2 id="sh">Before you play</h2>
+  <ul>
+    <li><kbd>1P</kbd><span>Playing alone? Use the arrow keys or WASD. On a phone, swipe or use the on-screen buttons.</span></li>
+    <li><kbd>2P</kbd><span>Playing together? Choose "2 players" at the top of a game. Player 1 uses the arrow keys, Player 2 uses WASD.</span></li>
+    <li><kbd>P</kbd><span>Pause any game. Change Easy, Normal or Hard and switch the sound on or off at the top of each game.</span></li>
+  </ul>
+</section>
 
 <div class="grid" id="games"></div>
 
-<section class="lb" aria-labelledby="lbh">
-  <h2 id="lbh">Friends leaderboard</h2>
-  <div class="lbbar"><label for="lbdiff">Difficulty</label><select id="lbdiff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></div>
-  <div class="lbgrid" id="lb"></div>
-</section>
-
-<footer>Made by Reema and Tahir · Christmas 2026 · Music: traditional carols</footer>
-
-<script src="shared/config.js"></script>
+<footer>Made by Reema and Tahir for Christmas 2026. The music is traditional carols.</footer>
 <script src="shared/arcade.js"></script>
 <script>
 {
@@ -93,26 +100,29 @@ const ART={
   <rect x="200" y="74" width="10" height="16" fill="#d8262c"/><rect x="200" y="78" width="10" height="3" fill="#f4c542"/>
 </svg>`};
 const INFO=[
-  ['sleigh-dash','Maze chase · 1–2 players co-op','Steer a sleigh round a snowy maze, collect every present and dodge the snowmen. Hot cocoa melts them, and each life brings a new power-up.'],
-  ['reindeer-run','Snake style · 1–2 players versus','Lead a reindeer team across the snowfield. Round up lost reindeer to grow your team, but don\'t crash into trees, presents or yourself.'],
-  ['penguin-crossing','Road crosser · 1–2 players versus','Hop a penguin over busy snowy roads, then ride logs and ice floes across a freezing river to get home to the igloos.'],
-  ['tinsel-turbo','Kart racer · 1–2 players split screen','Race elves, a snowman, a reindeer and friends round three snowy tracks. Throw snowballs, grab candy-cane boosts and win the cup.']
+  ['sleigh-dash','1 or 2 players, as a team','Steer a sleigh round a snowy maze and collect every present. Snowmen chase you, and hot cocoa melts them.'],
+  ['reindeer-run','1 or 2 players, against each other','Pick up lost reindeer to grow your team. Don\'t crash into trees, presents or your own team.'],
+  ['penguin-crossing','1 or 2 players, against each other','Hop a penguin across a busy road and an icy river, riding logs and ice floes home to the igloos.'],
+  ['tinsel-turbo','1 or 2 players, split screen','Race karts round three snowy tracks against six drivers. Throw snowballs and grab candy-cane boosts to win the cup.']
 ];
 const grid=document.getElementById('games');
-grid.innerHTML=INFO.map(([id,kind,desc])=>`<a class="card" href="games/${id}/"><div>${ART[id]}</div><h2></h2><span class="kind"></span><p></p><div class="meta"><span>Your best (normal)</span><b data-best="${id}">0</b></div><span class="play">Play</span></a>`).join('');
-[...grid.children].forEach((c,i)=>{const[id,kind,desc]=INFO[i];c.querySelector('h2').textContent=Arcade.GAMES[id];c.querySelector('.kind').textContent=kind;c.querySelector('p').textContent=desc;c.querySelector('[data-best]').textContent=Arcade.best(id,'normal')});
-
-const lb=document.getElementById('lb'),sel=document.getElementById('lbdiff');
-async function loadLb(){
-  lb.textContent='';
-  if(!Arcade.lb.on){const p=document.createElement('p');p.className='xa-note';p.textContent='The online leaderboard is not switched on yet. Until it is, each game keeps your best scores on this device.';lb.append(p);return}
-  for(const[id]of INFO){
-    const box=document.createElement('div'),h=document.createElement('h3'),ol=document.createElement('ol');
-    h.textContent=Arcade.GAMES[id];ol.className='xa-lb';box.append(h,ol);lb.append(box);
-    Arcade.lb.top(id,sel.value,5).then(r=>Arcade.lb.fillList(ol,r)).catch(()=>{ol.textContent='Could not load.'});
-  }
+grid.innerHTML=INFO.map(([id])=>`<a class="card" href="games/${id}/">${ART[id]}<h2></h2><span class="who"></span><p></p><span class="best"></span><span class="play"></span></a>`).join('');
+[...grid.children].forEach((c,i)=>{
+  const[id,who,desc]=INFO[i],name=Arcade.GAMES[id],b=Arcade.best(id,'normal');
+  c.querySelector('h2').textContent=name;c.querySelector('.who').textContent=who;c.querySelector('p').textContent=desc;
+  c.querySelector('.best').textContent=b?'Your best on Normal: '+b:'Not played yet on this device';
+  c.querySelector('.play').textContent='Play '+name;
+});
+// bulbs round the marquee sign
+const bl=document.querySelector('.bulbs');
+function bulbs(){
+  const w=bl.clientWidth,h=bl.clientHeight,per=2*(w+h),n=Math.max(16,Math.round(per/26));let html='';
+  for(let k=0;k<n;k++){let d=k/n*per,x,y;
+    if(d<w){x=d;y=0}else if(d<w+h){x=w;y=d-w}else if(d<2*w+h){x=w-(d-w-h);y=h}else{x=0;y=h-(d-2*w-h)}
+    html+=`<i class="${k%2?'on':''}" style="left:${x}px;top:${y}px"></i>`}
+  bl.innerHTML=html;
 }
-sel.addEventListener('change',loadLb);loadLb();
+new ResizeObserver(bulbs).observe(bl);
 }
 </script>
 </body>
